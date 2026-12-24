@@ -3,6 +3,8 @@ import { ApiError } from "../utils/ApiError.js";
 import { User } from "../models/user.model.js";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import jwt from "jsonwebtoken"
+
 
 const generateAccessAndRefreshTokens = async (user) => {
   try {
@@ -45,7 +47,6 @@ const registerUser = asyncHandler(async (req, res) => {
     $or: [{ username }, { email }],
   });
 
-  console.log(existedUser);
   if (existedUser)
     throw new ApiError(409, "User with email/username already exists");
 
@@ -95,7 +96,7 @@ const loginUser = asyncHandler(async (req, res) => {
 
   const { email, username, password } = req.body;
 
-  if (!email || !username)
+  if (!(email || username))
     throw new ApiError(400, "Email or Username is required");
 
   const user = await User.findOne({
@@ -127,31 +128,63 @@ const loginUser = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, {
       user: loggedInUser, accessToken, refreshToken
     },
-    "User logged In Successfully"
-  ))
+      "User logged In Successfully"
+    ))
 });
 
-const logoutUser = asyncHandler(async (req,res)=>{
+const logoutUser = asyncHandler(async (req, res) => {
 
-   await User.findByIdAndUpdate(
+  await User.findByIdAndUpdate(
     req?.user?._id,
     {
-      $set : {
-        refreshToken : undefined 
+      $set: {
+        refreshToken: undefined
       }
     }
-  ) 
-  
-const options = {
+  )
+
+  const options = {
     httpOnly: true,
     secure: true,
   };
 
   return res.status(200)
-  .clearCookie("accessToken",options)
-  .clearCookie("refreshToken", options)
-  .json(new ApiResponse(200,{},"User logged Out Successfully"))
+    .clearCookie("accessToken", options)
+    .clearCookie("refreshToken", options)
+    .json(new ApiResponse(200, {}, "User logged Out Successfully"))
 
 })
 
-export { registerUser,loginUser,logoutUser };
+const refreshAccessToken = asyncHandler(async (req, res) => {
+
+  const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
+
+  if (!incomingRefreshToken) throw new ApiError(401, "Unauthorized Request");
+
+ 
+  
+    const decodedToken = jwt.verify(incomingRefreshToken, process.env.REFRESH_TOKEN_SECRET);
+  
+    const user = await User.findById(decodedToken?._id);
+  
+    if (!user) throw new ApiError(401, "Invalid Refresh Token");
+  
+    if (incomingRefreshToken !== user?.refreshToken) throw new ApiError(401, "Refresh Token expired or used")
+  
+    const options = {
+      httpOnly: true,
+      secure: true,
+    };
+  
+    const {accessToken,refreshToken} = await generateAccessAndRefreshTokens(user);
+  
+    return res
+    .status(200)
+    .cookie("accessToken",accessToken,options)
+    .cookie("refreshToken",refreshToken,options)
+    .json(new ApiResponse(200,{accessToken,refreshToken},"Access Token Refreshed"))
+  
+ 
+})
+
+export { registerUser, loginUser, logoutUser,refreshAccessToken };
