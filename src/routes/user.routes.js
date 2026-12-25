@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { loginUser, logoutUser, refreshAccessToken, registerUser } from "../controllers/user.controller.js";
+import { changeUserPassword, getCurrentUser, loginUser, logoutUser, refreshAccessToken, registerUser, updateAccountDetails, updateUserAvatar, updateUserCoverImage } from "../controllers/user.controller.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 
@@ -27,5 +27,10 @@ router.route("/login").post(loginUser);
 // secured routes
 router.route("/logout").post(verifyJWT, logoutUser)
 router.route("/refresh-token").post(refreshAccessToken)
+router.route("/update-password").post(verifyJWT,changeUserPassword)
+router.route("/get-user").post(getCurrentUser)
+router.route("/update-details").post(verifyJWT,updateAccountDetails)
+router.route("/update-avatar").post(upload.single("avatar"), verifyJWT,updateUserAvatar)
+router.route("/update-coverImage").post(upload.single("coverImage"), verifyJWT,updateUserCoverImage)
 
 export default router;
